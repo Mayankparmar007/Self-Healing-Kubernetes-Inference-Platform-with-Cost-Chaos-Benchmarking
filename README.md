@@ -25,4 +25,4 @@ python -m venv .venv
 
 1. Install local cloud CLIs (`terraform`, `aws`, `kubectl`, `helm`, `k6`).
 2. Configure `aws configure` and run `infra/terraform/bootstrap` to create the S3 state bucket, OIDC role, and $20 billing budget.
-3. Provision Tier A (`infra/terraform/environments/dev-k3s`), deploy with Helm + `kube-prometheus-stack`, and run `loadtest/k6_ramp.js` to populate `INFRA_REPORT.md`.
+3. Provision Tier A (`infra/terraform/environments/dev-k3s`), deploy with Helm (`-f deploy/helm/inferops/values-free-tier.yaml` for Free Tier NodePort `30080`), and run `loadtest/k6_ramp.js` to populate `INFRA_REPORT.md`.
