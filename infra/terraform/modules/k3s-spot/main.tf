@@ -12,12 +12,13 @@ variable "subnet_ids" {
 
 variable "instance_type" {
   type    = string
-  default = "t3.small"
+  default = "t3.micro"
 }
 
-variable "node_count" {
-  type    = number
-  default = 2
+variable "use_spot" {
+  type        = bool
+  description = "Set false to use AWS Free Tier eligible On-Demand t3.micro/t2.micro; true for Spot instances"
+  default     = false
 }
 
 variable "allowed_ssh_cidr" {
@@ -89,10 +90,13 @@ resource "aws_instance" "server" {
   vpc_security_group_ids      = [aws_security_group.k3s.id]
   associate_public_ip_address = true
 
-  instance_market_options {
-    market_type = "spot"
-    spot_options {
-      spot_instance_type = "one-time"
+  dynamic "instance_market_options" {
+    for_each = var.use_spot ? [1] : []
+    content {
+      market_type = "spot"
+      spot_options {
+        spot_instance_type = "one-time"
+      }
     }
   }
 
@@ -104,12 +108,20 @@ resource "aws_instance" "server" {
   user_data = <<-EOF
     #!/bin/bash
     set -euxo pipefail
-    curl -sfL https://get.k3s.io | sh -s - server --tls-san $(curl -s http://169.254.169.254/latest/meta-data/public-ipv4)
+    # Add 2GB swap so Free Tier t3.micro (1GB RAM) runs k3s + monitoring cleanly
+    fallocate -l 2G /swapfile
+    chmod 600 /swapfile
+    mkswap /swapfile
+    swapon /swapfile
+    echo '/swapfile none swap sw 0 0' >> /etc/fstab
+
+    PUBLIC_IP=$(curl -s http://169.254.169.254/latest/meta-data/public-ipv4)
+    curl -sfL https://get.k3s.io | sh -s - server --tls-san "$PUBLIC_IP" --write-kubeconfig-mode 644
   EOF
 
   tags = {
     Name = "${var.name}-k3s-server"
-    Tier = "A-spot-demo"
+    Tier = var.use_spot ? "A-spot" : "A-free-tier"
   }
 }
 

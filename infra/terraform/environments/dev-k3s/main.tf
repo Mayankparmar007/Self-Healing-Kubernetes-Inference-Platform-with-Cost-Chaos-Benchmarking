@@ -45,6 +45,8 @@ module "k3s" {
   name             = "inferops-dev"
   vpc_id           = module.vpc.vpc_id
   subnet_ids       = module.vpc.public_subnet_ids
+  instance_type    = "t3.micro"
+  use_spot         = false
   allowed_ssh_cidr = var.allowed_ssh_cidr
 }
 
