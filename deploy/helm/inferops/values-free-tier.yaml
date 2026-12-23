@@ -1,10 +1,14 @@
-# Free-Tier k3s override: uses built-in Traefik Ingress ($0, no AWS ALB) and compact pod sizing for t3.micro
+# Free-Tier k3s override: NodePort 30080 ($0, no AWS ALB) + compact pod sizing for t3.micro
 replicaCount: 1
 
+service:
+  type: NodePort
+  port: 80
+  targetPort: 8000
+  nodePort: 30080
+
 ingress:
-  enabled: true
-  className: traefik
-  annotations: {}
+  enabled: false
 
 resources:
   requests:

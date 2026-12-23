@@ -43,3 +43,6 @@ env:
 probes:
   livenessPath: /healthz
   readinessPath: /readyz
+
+monitoring:
+  serviceMonitorEnabled: false
