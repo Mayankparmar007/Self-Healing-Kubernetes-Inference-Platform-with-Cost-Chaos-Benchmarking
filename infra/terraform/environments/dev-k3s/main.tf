@@ -30,6 +30,12 @@ variable "allowed_ssh_cidr" {
   description = "Your public IP/32 for SSH and kubectl"
 }
 
+variable "ssh_public_key" {
+  type        = string
+  description = "SSH public key for k3s EC2 instance"
+  default     = ""
+}
+
 module "vpc" {
   source = "../../modules/vpc"
   name   = "inferops-dev"
@@ -48,6 +54,7 @@ module "k3s" {
   instance_type    = "t3.micro"
   use_spot         = false
   allowed_ssh_cidr = var.allowed_ssh_cidr
+  ssh_public_key   = var.ssh_public_key
 }
 
 output "ecr_repository_url" {

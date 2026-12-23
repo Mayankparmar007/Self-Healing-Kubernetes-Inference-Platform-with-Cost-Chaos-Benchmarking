@@ -26,14 +26,20 @@ variable "allowed_ssh_cidr" {
   description = "Your /32 IP CIDR for SSH and k3s API access"
 }
 
-data "aws_ami" "ubuntu_24" {
-  most_recent = true
-  owners      = ["099720109947"]
+variable "ssh_public_key" {
+  type        = string
+  description = "SSH public key material for EC2 access"
+  default     = ""
+}
 
-  filter {
-    name   = "name"
-    values = ["ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"]
-  }
+resource "aws_key_pair" "this" {
+  count      = var.ssh_public_key != "" ? 1 : 0
+  key_name   = "${var.name}-key"
+  public_key = var.ssh_public_key
+}
+
+data "aws_ssm_parameter" "ubuntu_24" {
+  name = "/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id"
 }
 
 resource "aws_security_group" "k3s" {
@@ -84,10 +90,11 @@ resource "aws_security_group" "k3s" {
 }
 
 resource "aws_instance" "server" {
-  ami                         = data.aws_ami.ubuntu_24.id
+  ami                         = data.aws_ssm_parameter.ubuntu_24.value
   instance_type               = var.instance_type
   subnet_id                   = var.subnet_ids[0]
   vpc_security_group_ids      = [aws_security_group.k3s.id]
+  key_name                    = length(aws_key_pair.this) > 0 ? aws_key_pair.this[0].key_name : null
   associate_public_ip_address = true
 
   dynamic "instance_market_options" {
