@@ -55,14 +55,16 @@ jobs:
       - name: Push to ECR and deploy via Helm
         if: env.OIDC_ROLE_ARN != ''
         run: |
-          aws ecr get-login-password --region ${{ env.AWS_REGION }} | docker login --username AWS --password-stdin ${{ env.ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com
-          docker tag ${{ env.ECR_REPOSITORY }}:${{ github.sha }} ${{ env.ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
-          docker tag ${{ env.ECR_REPOSITORY }}:${{ github.sha }} ${{ env.ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/${{ env.ECR_REPOSITORY }}:latest
-          docker push ${{ env.ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
-          docker push ${{ env.ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/${{ env.ECR_REPOSITORY }}:latest
+          ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          REGISTRY="${ACCOUNT_ID}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com"
+          aws ecr get-login-password --region ${{ env.AWS_REGION }} | docker login --username AWS --password-stdin "$REGISTRY"
+          docker tag ${{ env.ECR_REPOSITORY }}:${{ github.sha }} "${REGISTRY}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}"
+          docker tag ${{ env.ECR_REPOSITORY }}:${{ github.sha }} "${REGISTRY}/${{ env.ECR_REPOSITORY }}:latest"
+          docker push "${REGISTRY}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}"
+          docker push "${REGISTRY}/${{ env.ECR_REPOSITORY }}:latest"
           if [ -n "${{ env.CLUSTER_NAME }}" ]; then
             aws eks update-kubeconfig --name "${{ env.CLUSTER_NAME }}" --region "${{ env.AWS_REGION }}"
             helm upgrade --install inferops deploy/helm/inferops \
-              --set image.repository=${{ env.ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/${{ env.ECR_REPOSITORY }} \
+              --set image.repository="${REGISTRY}/${{ env.ECR_REPOSITORY }}" \
               --set image.tag=${{ github.sha }}
           fi
