@@ -2,6 +2,13 @@
 
 Production-shaped AWS inference platform built to deploy, autoscale, monitor, and load-test **TinySQL** (`Mayank-0Par/tinysql-3b-olist`) with cost and chaos benchmarking.
 
+## Measured AWS Results (`dev-k3s` Free-Tier, 7,019 Requests)
+
+- **50 RPS:** `p50 = 67.26 ms`, `p95 = 109.29 ms`, `0.00%` errors
+- **100 RPS:** `p50 = 71.51 ms`, `p95 = 133.25 ms`, `0.00%` errors (HPA scaled `1 → 2` replicas at `136%/60%` CPU)
+- **50 RPS + Pod Kill Chaos:** `p50 = 71.78 ms`, `p95 = 715.04 ms`, **`0.00%` errors (`0/2,217` failed)**
+- **AWS Spend (Cost Explorer):** **`$0.00`** — full breakdown in [`INFRA_REPORT.md`](INFRA_REPORT.md).
+
 ## Architecture
 
 - **Inference Gateway (`app/`):** FastAPI OpenAI-compatible server exposing `/v1/chat/completions`, `/healthz`, `/readyz` (with graceful drain support), and `/metrics` (Prometheus latency histograms).

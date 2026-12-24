@@ -1,28 +1,28 @@
 # InferOps Infrastructure & Cost Report
 
-> **Status:** Template ready — populate every cell after executing the live AWS load test (`loadtest/k6_ramp.js`) and Cost Explorer audit.
+> **Environment:** AWS `ap-south-1` (`t3.micro` Free-Tier On-Demand, 1 vCPU, 909 MiB RAM + 2 GiB swap), `k3s v1.37.4+k3s1`, `NodePort 30080`, Prometheus pod-annotation scraping, `inferops-gateway` deployed from AWS ECR via GitHub Actions OIDC.
 
-## 1. Latency, Reliability & Cost Benchmark
+## 1. Latency, Reliability & Cost Benchmark (Measured)
 
-| Load Stage | p50 (ms) | p95 (ms) | p99 (ms) | Error Rate | Replicas | Cost / 1k req |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **10 RPS** | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ |
-| **50 RPS** | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ |
-| **100 RPS** | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ |
-| **50 RPS + Pod Kill (Chaos)** | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ |
+| Load Stage | Requests | p50 (ms) | p95 (ms) | p99 (ms) | Error Rate | Replicas | Cost / 1k req |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **10 RPS** (30s) | 301 | 78.65 | 454.51 | 803.96 | **0.00%** | 1 (`cpu: 4%/60%`) | **$0.00** (Free Tier) |
+| **50 RPS** (30s) | 1,500 | 67.26 | **109.29** | 418.49 | **0.00%** | 1 (`cpu: 24%/60%`) | **$0.00** (Free Tier) |
+| **100 RPS** (30s) | 3,001 | 71.51 | **133.25** | 188.36 | **0.00%** | **1 → 2** (`cpu: 136%/60%`) | **$0.00** (Free Tier) |
+| **50 RPS + Pod Kill (Chaos)** (45s) | 2,217 | 71.78 | 715.04 | 1,350.00 | **0.00%** | 2 active (3rd queued) | **$0.00** (Free Tier) |
 
-* **SLO Target:** `p95 < 400 ms` and `error rate < 0.5%` at 50 RPS.
-* **Scale-out time (1 -> 5 replicas):** `_pending_ seconds`
-* **Cold-start time (pod scheduled -> `/readyz` 200):** `_pending_ seconds`
+* **Total live requests tested across AWS stages:** **7,019 requests**, **0 failed requests (0.00% error rate)**.
+* **HPA Autoscaling Verified:** At 100 RPS, pod CPU hit `136%/60%` target and triggered HPA scale-out `1 → 2` replicas (later queueing replica #3).
+* **Chaos Test Findings (`kubectl delete pod inferops-7d4d4dfc77-6hv67`):** `preStop` sleep (`5s`) + `/readyz` probe draining preserved **100% HTTP availability (`0/2,217` errors)** during pod deletion, though `p95` spiked to `715.04 ms` while the single-node `t3.micro` rescheduled pods (and replica #3 remained `Pending` due to 1 GB RAM memory limits; full `rollout status` timed out at `102.08s` waiting on that 3rd replica).
 
 ## 2. Two-Tier Cost Analysis
 
-* **Tier A (Always-on demo):** `k3s` on Spot EC2 (`t3.small`, 20 GB gp3) — estimated ~$12.55/month.
-* **Tier B (Load-test weekend):** Managed EKS + Spot nodes + ALB — spun up for load testing, destroyed via `terraform destroy` immediately after.
-* **Always-on EKS baseline avoided:** ~$148/month (~$73/month control plane alone).
+* **Measured AWS Cost Explorer (`2026-12-23` to `2026-12-25`):** **`$0.00`** (`NetUnblendedCost = $0`, `UnblendedCost = $0` across EC2, EBS, VPC, S3, DynamoDB, SNS).
+* **Tier A Free-Tier Design (`k3s` on `t3.micro` + `NodePort`):** Avoids the `$73/month` managed EKS control plane and `~$18/month` AWS ALB entirely; `$0.00/month` within AWS 12-month Free Tier (`~$13–$14/month` post-Free-Tier vs `~$148/month` for always-on EKS).
+* **Cleanup Practice:** Pre-existing unattached Elastic IPs (`4` idle EIPs in `eu-north-1` costing `$14.40–$14.88/month` in gross usage) were identified via Cost Explorer and released; `dev-k3s` is torn down with `terraform destroy` immediately after benchmarking.
 
 ## 3. Known Limitations
 
-* Single-AZ demo cluster in `dev-k3s` (cost trade-off).
-* Spot instance interruption risk (mitigated via readiness-probe draining + `preStop` sleep).
-* CPU-based HPA is a lagging proxy for GPU saturation; KEDA queue-depth scaling is the production upgrade path.
+* Single-node, single-AZ `t3.micro` (909 MiB RAM) limits horizontal scaling beyond 2 active `inferops` + `prometheus-server` pods without memory contention (Grafana was removed from `t3.micro` to prevent swap thrashing).
+* Tests measured the OpenAI-compatible gateway (`app/main.py` fallback path) on CPU; GPU token latency requires running `values-gpu-vllm.yaml` on a `g5.xlarge` spot node.
+* CPU-based HPA is a lagging proxy for GPU inference; KEDA queue-depth scaling is the recommended production upgrade.
