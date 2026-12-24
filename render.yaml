@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: inferops-gateway
+    runtime: docker
+    plan: free
+    dockerfilePath: ./app/Dockerfile
+    dockerContext: ./app
+    healthCheckPath: /healthz
+    envVars:
+      - key: SERVED_MODEL_NAME
+        value: tinysql
+      - key: UPSTREAM_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: UPSTREAM_MODEL
+        value: qwen/qwen3.8-27b
+      - key: UPSTREAM_API_KEY
+        sync: false
