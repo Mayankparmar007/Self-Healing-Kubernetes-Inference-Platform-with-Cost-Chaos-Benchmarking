@@ -12,11 +12,18 @@ def test_health_and_ready():
     assert client.get("/readyz").status_code == 200
 
 
-def test_drain_triggers_503_on_readyz():
+def test_home_ui():
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert "InferOps" in resp.text
+
+
+def test_drain_and_resume_ready():
     _STATE["ready"] = True
     assert client.post("/admin/drain").status_code == 200
     assert client.get("/readyz").status_code == 503
-    _STATE["ready"] = True
+    assert client.post("/admin/ready").status_code == 200
+    assert client.get("/readyz").status_code == 200
 
 
 def test_chat_completions_and_metrics():
